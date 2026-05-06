@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#00FF87" />
+  <meta name="description" content="A complete PWA demonstrating Push, Periodic Background Sync, and Background Sync with Service Worker and IndexedDB." />
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BgSync" />
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="BackgroundSync PWA" />
+  <meta property="og:description" content="Push, Periodic Sync & Background Sync in one demo." />
+  <meta property="og:image" content="/icons/icon-512x512.png" />
+
+  <title>BackgroundSync PWA</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- HEADER -->
+  <header class="app-header">
+    <img src="/icons/logo.svg" alt="Logo" class="logo-mark" />
+    <div class="header-text">
+      <h1 class="app-title"><span>Background</span>Sync</h1>
+      <p class="app-subtitle">Push · Periodic Sync · Background Sync · IndexedDB</p>
+    </div>
+  </header>
+
+  <!-- STATUS GRID -->
+  <div class="section-label">System Status</div>
+  <div class="status-grid">
+    <div class="status-card">
+      <span class="status-card-label">Service Worker</span>
+      <span id="sw-status" class="status-badge status-inactive">⟳ Registering</span>
+    </div>
+    <div class="status-card">
+      <span class="status-card-label">Push API</span>
+      <span id="push-status" class="status-badge status-inactive">— Not set up</span>
+    </div>
+    <div class="status-card">
+      <span class="status-card-label">Periodic Sync</span>
+      <span id="periodic-status" class="status-badge status-inactive">— Not set up</span>
+    </div>
+    <div class="status-card">
+      <span class="status-card-label">Background Sync</span>
+      <span id="sync-status" class="status-badge status-inactive">— Not set up</span>
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div class="section-label">How It Works</div>
+  <div class="explainer-grid" style="margin-bottom:32px">
+
+    <div class="explainer-card reliable">
+      <div class="explainer-icon">📡</div>
+      <div>
+        <div class="explainer-name">Push API</div>
+        <div class="explainer-text">
+          Your backend sends a push message → browser wakes the Service Worker → SW runs code and caches data → UI updates instantly when app opens. Works even when the app is completely closed.
+        </div>
+        <span class="reliability-tag">Most reliable</span>
+      </div>
+    </div>
+
+    <div class="explainer-card sometimes">
+      <div class="explainer-icon">⏱</div>
+      <div>
+        <div class="explainer-name">Periodic Background Sync</div>
+        <div class="explainer-text">
+          Browser wakes SW on a schedule (you set a minimum interval, browser decides actual timing). Useful for non-critical prefetching. Poor iOS support — do not depend on it as a primary mechanism.
+        </div>
+        <span class="reliability-tag">Not guaranteed</span>
+      </div>
+    </div>
+
+    <div class="explainer-card limited">
+      <div class="explainer-icon">🔄</div>
+      <div>
+        <div class="explainer-name">Background Sync (one-off)</div>
+        <div class="explainer-text">
+          Registers a task that fires once when the user has connectivity. Runs after user interaction — not continuously. Best used for deferred POST requests (e.g. submitting a form while offline).
+        </div>
+        <span class="reliability-tag">Post-interaction only</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="section-label">Controls</div>
+  <div class="controls-section">
+
+    <div class="control-group">
+      <div class="control-group-title">Install</div>
+      <div class="control-group-desc">Add this PWA to your home screen / desktop. The browser controls when this prompt appears.</div>
+      <div class="control-actions">
+        <button id="install-btn" class="btn btn-primary" disabled>Install App</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-group-title">Push API</div>
+      <div class="control-group-desc">
+        Subscribe to push notifications. In production: POST the subscription endpoint to your backend, then use <code>web-push</code> to send messages. The SW handles the push event even when the app is closed.
+      </div>
+      <div class="control-actions">
+        <button id="push-btn" class="btn btn-secondary">Subscribe to Push</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-group-title">Periodic Background Sync</div>
+      <div class="control-group-desc">
+        Register a recurring SW wake-up. You set <code>minInterval</code> (e.g. 1 hour). The browser fires <code>periodicsync</code> events at its own discretion — not guaranteed to be precise.
+      </div>
+      <div class="control-actions">
+        <button id="periodic-btn" class="btn btn-secondary">Register Periodic Sync</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-group-title">Background Sync (one-off)</div>
+      <div class="control-group-desc">
+        Queue a one-shot sync task. The browser fires it when connectivity is available. Best for: submitting queued data, not for continuous background fetching.
+      </div>
+      <div class="control-actions">
+        <button id="sync-btn" class="btn btn-secondary">Register Sync Task</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SIMULATIONS -->
+  <div class="section-label">Simulate (No Backend Required)</div>
+  <div class="controls-section">
+    <div class="control-group">
+      <div class="control-group-title">Simulate SW Events</div>
+      <div class="control-group-desc">
+        Send messages directly to the active Service Worker to simulate push and sync events. Data gets written to IndexedDB and appears in the feed below — exactly what happens in production.
+      </div>
+      <div class="control-actions">
+        <button id="sim-push-btn" class="btn btn-sim">⚡ Simulate Push</button>
+        <button id="sim-sync-btn" class="btn btn-sim">⚡ Simulate Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EVENT FEED -->
+  <div class="feed-section">
+    <div class="feed-header">
+      <div class="section-label" style="margin-bottom:0">Event Feed (IndexedDB)</div>
+      <button id="clear-btn" class="btn btn-danger" style="font-size:10px;padding:5px 12px">Clear</button>
+    </div>
+    <div id="event-feed">
+      <div class="empty-state">
+        <div class="empty-icon">⟳</div>
+        <p>No events yet. Use the controls above to trigger SW events.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="app-footer">
+    <p>Service Worker scope: <code>/</code> &nbsp;·&nbsp; Cache: <code>bgsync-shell-v1.0.0</code> &nbsp;·&nbsp; DB: <code>bgsync-db</code></p>
+    <p style="margin-top:6px">All SW events write to IndexedDB. The app reads from IDB on open — data is always there instantly.</p>
+  </footer>
+
+</div><!-- /app-shell -->
+
+<!-- TOAST -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="/app.js"></script>
+
+</body>
+</html>
