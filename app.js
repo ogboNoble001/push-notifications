@@ -14,7 +14,7 @@ const IS_LOCAL = window.location.hostname === 'localhost' || window.location.hos
 
 const BACKEND_URL = IS_LOCAL 
   ? 'http://localhost:3000' 
-  : 'https://push-notifications-backend-htzm.onrender.com'; // Replace with your final Render URL if it changes
+  : 'https://push-notifications-backend-htzm.onrender.com';
 
 const VAPID_PUBLIC_KEY = 'BPYA2pexTJ5_4v8vCO8-kHmtAi3dhQgeWtNG-UOSI5UKucJSmBJfEM0MfNAGun9-h0UsTvFAIO_kO4WAYFjrRI8';
 
