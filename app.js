@@ -10,25 +10,27 @@ import { getAllEvents, putEvent, clearAllEvents } from './db.js';
    Replace with your real VAPID public key from your backend.
    Generate with: npx web-push generate-vapid-keys
    ─────────────────────────────────────────────────────────── */
+const BACKEND_URL = 'https://push-notifications-backend-htzm.onrender.com';
+
 const VAPID_PUBLIC_KEY = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 
 /* ─── ELEMENTS ────────────────────────────────────────────── */
-const swStatus       = document.getElementById('sw-status');
-const pushStatus     = document.getElementById('push-status');
+const swStatus = document.getElementById('sw-status');
+const pushStatus = document.getElementById('push-status');
 const periodicStatus = document.getElementById('periodic-status');
-const syncStatus     = document.getElementById('sync-status');
-const installBtn     = document.getElementById('install-btn');
-const pushBtn        = document.getElementById('push-btn');
-const syncBtn        = document.getElementById('sync-btn');
-const periodicBtn    = document.getElementById('periodic-btn');
-const simPushBtn     = document.getElementById('sim-push-btn');
-const simSyncBtn     = document.getElementById('sim-sync-btn');
-const clearBtn       = document.getElementById('clear-btn');
-const eventFeed      = document.getElementById('event-feed');
-const toastEl        = document.getElementById('toast');
+const syncStatus = document.getElementById('sync-status');
+const installBtn = document.getElementById('install-btn');
+const pushBtn = document.getElementById('push-btn');
+const syncBtn = document.getElementById('sync-btn');
+const periodicBtn = document.getElementById('periodic-btn');
+const simPushBtn = document.getElementById('sim-push-btn');
+const simSyncBtn = document.getElementById('sim-sync-btn');
+const clearBtn = document.getElementById('clear-btn');
+const eventFeed = document.getElementById('event-feed');
+const toastEl = document.getElementById('toast');
 
 let deferredInstallPrompt = null;
-let swRegistration        = null;
+let swRegistration = null;
 
 /* ─── INIT ────────────────────────────────────────────────── */
 (async function init() {
@@ -44,12 +46,12 @@ async function registerSW() {
     setStatus(swStatus, 'unsupported', '✗ Not supported');
     return;
   }
-
+  
   try {
     swRegistration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     console.log('[App] SW registered', swRegistration);
     setStatus(swStatus, 'active', '✓ Registered');
-
+    
     swRegistration.addEventListener('updatefound', () => {
       toast('New version available — refresh to update', 'info');
     });
@@ -63,12 +65,12 @@ async function registerSW() {
 function listenToSW() {
   navigator.serviceWorker.addEventListener('message', async (event) => {
     const { type, payload, trigger } = event.data || {};
-
+    
     if (type === 'PUSH_RECEIVED') {
       toast(`📡 Push received: ${payload?.title}`, 'push');
       await renderFeed();
     }
-
+    
     if (type === 'SYNC_COMPLETE') {
       toast(`🔄 Sync complete (${trigger})`, 'sync');
       await renderFeed();
@@ -84,7 +86,7 @@ function initInstallPrompt() {
     installBtn.removeAttribute('disabled');
     installBtn.classList.add('available');
   });
-
+  
   window.addEventListener('appinstalled', () => {
     toast('✓ App installed!', 'success');
     installBtn.setAttribute('disabled', '');
@@ -106,32 +108,32 @@ pushBtn.addEventListener('click', async () => {
     return toast('Push not supported in this browser', 'error');
   }
   if (!swRegistration) return toast('SW not ready', 'error');
-
+  
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') {
     setStatus(pushStatus, 'error', '✗ Denied');
     return toast('Notification permission denied', 'error');
   }
-
+  
   try {
     const existing = await swRegistration.pushManager.getSubscription();
     if (existing) {
       setStatus(pushStatus, 'active', '✓ Subscribed');
       return toast('Already subscribed to push', 'info');
     }
-
+    
     const sub = await swRegistration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
     });
-
+    
     console.log('[App] Push subscription:', JSON.stringify(sub));
     setStatus(pushStatus, 'active', '✓ Subscribed');
     toast('✓ Push subscribed — send the endpoint to your backend', 'success');
-
+    
     /* In production: POST sub to your backend */
-    /* await fetch('/api/push/subscribe', { method: 'POST', body: JSON.stringify(sub) }) */
-
+    await fetch(`${BACKEND_URL}/api/push/subscribe`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub) });
+    
   } catch (err) {
     console.error('[App] Push subscribe failed', err);
     setStatus(pushStatus, 'error', '✗ Failed');
@@ -145,18 +147,18 @@ periodicBtn.addEventListener('click', async () => {
     setStatus(periodicStatus, 'unsupported', '✗ Not supported');
     return toast('Periodic Background Sync not supported (try Chrome on Android)', 'error');
   }
-
+  
   try {
     const perm = await navigator.permissions.query({ name: 'periodic-background-sync' });
     if (perm.state !== 'granted') {
       setStatus(periodicStatus, 'error', '✗ Permission denied');
       return toast('Periodic sync permission not granted', 'error');
     }
-
+    
     await swRegistration.periodicSync.register('periodic-feed-refresh', {
       minInterval: 60 * 60 * 1000, // 1 hour minimum
     });
-
+    
     setStatus(periodicStatus, 'active', '✓ Registered (hourly)');
     toast('✓ Periodic sync registered — browser controls timing', 'success');
   } catch (err) {
@@ -173,7 +175,7 @@ syncBtn.addEventListener('click', async () => {
     return toast('Background Sync not supported in this browser', 'error');
   }
   if (!swRegistration) return toast('SW not ready', 'error');
-
+  
   try {
     await swRegistration.sync.register('sync-feed');
     setStatus(syncStatus, 'active', '✓ Queued');
@@ -209,7 +211,7 @@ clearBtn.addEventListener('click', async () => {
 /* ─── FEED RENDERING ─────────────────────────────────────── */
 async function renderFeed() {
   const events = await getAllEvents();
-
+  
   if (!events.length) {
     eventFeed.innerHTML = `
       <div class="empty-state">
@@ -218,7 +220,7 @@ async function renderFeed() {
       </div>`;
     return;
   }
-
+  
   eventFeed.innerHTML = events.map(e => `
     <div class="event-card event-${e.type}" data-id="${e.id}">
       <div class="event-header">
@@ -253,6 +255,7 @@ function setStatus(el, state, text) {
 }
 
 let toastTimer;
+
 function toast(msg, type = 'info') {
   toastEl.textContent = msg;
   toastEl.className = `toast show toast-${type}`;
@@ -262,7 +265,7 @@ function toast(msg, type = 'info') {
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
-  const base64  = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const raw     = atob(base64);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
   return new Uint8Array([...raw].map(c => c.charCodeAt(0)));
 }
