@@ -10,9 +10,13 @@ import { getAllEvents, putEvent, clearAllEvents } from './db.js';
    Replace with your real VAPID public key from your backend.
    Generate with: npx web-push generate-vapid-keys
    ─────────────────────────────────────────────────────────── */
-const BACKEND_URL = 'https://push-notifications-backend-htzm.onrender.com';
+const IS_LOCAL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
-const VAPID_PUBLIC_KEY = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
+const BACKEND_URL = IS_LOCAL 
+  ? 'http://localhost:3000' 
+  : 'https://push-notifications-backend-htzm.onrender.com'; // Replace with your final Render URL if it changes
+
+const VAPID_PUBLIC_KEY = 'BPYA2pexTJ5_4v8vCO8-kHmtAi3dhQgeWtNG-UOSI5UKucJSmBJfEM0MfNAGun9-h0UsTvFAIO_kO4WAYFjrRI8';
 
 /* ─── ELEMENTS ────────────────────────────────────────────── */
 const swStatus = document.getElementById('sw-status');
